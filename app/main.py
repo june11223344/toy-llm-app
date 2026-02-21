@@ -44,6 +44,6 @@ app.include_router(news_router, prefix="/news", tags=["news"])
 app.include_router(users_router, prefix="/users", tags=["users"])
 app.include_router(weather_router, prefix="/weather", tags=["weather"])
 
-@app.get("/", response_class=HTMLResponse)
+@app.api_route("/", methods=["GET", "HEAD"], response_class=HTMLResponse)
 def home(request: Request):
     return templates.TemplateResponse("index.html", {"request": request})
