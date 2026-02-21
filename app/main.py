@@ -18,11 +18,7 @@ models.Base.metadata.create_all(bind=engine)
 app = FastAPI()
 
 # Add CORS middleware
-origins = [
-    "http://localhost:5173", # The origin of the React frontend
-    "http://localhost:3000", # Another common React dev port
-    "http://127.0.0.1:5173",
-]
+origins = ["*"]
 
 app.add_middleware(
     CORSMiddleware,
