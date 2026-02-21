@@ -1,14 +1,41 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/static/vite.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>weather-lang-frontend</title>
-    <script type="module" crossorigin src="/static/assets/index-CY_F2lZR.js"></script>
-    <link rel="stylesheet" crossorigin href="/static/assets/index-CcvRTHtr.css">
-  </head>
-  <body>
-    <div id="root"></div>
-  </body>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Language Learning Dashboard</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div id="auth-container">
+        <h1>Language Learning Dashboard</h1>
+        <div id="auth-form">
+            <h2>Login</h2>
+            <input type="email" id="login-email" placeholder="Email">
+            <input type="password" id="login-password" placeholder="Password">
+            <button onclick="login()">Login</button>
+            <hr>
+            <h2>Register</h2>
+            <input type="email" id="register-email" placeholder="Email">
+            <input type="password" id="register-password" placeholder="Password">
+            <button onclick="register()">Register</button>
+            <p id="auth-error" style="color: red;"></p>
+        </div>
+    </div>
+
+    <div id="main-container" style="display: none;">
+        <h1>Welcome, <span id="user-email"></span>!</h1>
+        <button onclick="logout()">Logout</button>
+        <div id="lesson-list"></div>
+        <div id="lesson-container" style="display: none;">
+            <h2 id="lesson-title"></h2>
+            <p id="lesson-content"></p>
+            <p id="quiz-question"></p>
+            <input type="text" id="answer" placeholder="Your answer">
+            <button onclick="submitAnswer()">Submit</button>
+            <p id="result"></p>
+        </div>
+    </div>
+    <script src="/static/app.js"></script>
+</body>
 </html>
