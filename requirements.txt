@@ -1,0 +1,13 @@
+fastapi
+uvicorn
+python-dotenv
+sqlalchemy
+passlib[bcrypt]
+python-jose[cryptography]
+python-multipart
+requests
+textstat
+nltk
+gunicorn
+google-generativeai
+jinja2
