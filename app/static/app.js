@@ -17,9 +17,15 @@ const API = {
             body: isUrlEncoded ? new URLSearchParams(body) : JSON.stringify(body)
         });
         
+        const contentType = response.headers.get("content-type");
         if (!response.ok) {
-            const err = await response.json();
-            throw new Error(err.detail || 'Request failed');
+            if (contentType && contentType.indexOf("application/json") !== -1) {
+                const err = await response.json();
+                throw new Error(err.detail || 'Request failed');
+            } else {
+                const text = await response.text();
+                throw new Error(`Server Error (500): ${text.slice(0, 50)}... Check Render logs.`);
+            }
         }
         return response.json();
     },
@@ -29,9 +35,15 @@ const API = {
         if (currentToken) headers['Authorization'] = `Bearer ${currentToken}`;
         
         const response = await fetch(url, { headers });
+        const contentType = response.headers.get("content-type");
         if (!response.ok) {
-            const err = await response.json();
-            throw new Error(err.detail || 'Request failed');
+            if (contentType && contentType.indexOf("application/json") !== -1) {
+                const err = await response.json();
+                throw new Error(err.detail || 'Request failed');
+            } else {
+                const text = await response.text();
+                throw new Error(`Server Error (500): ${text.slice(0, 50)}...`);
+            }
         }
         return response.json();
     },

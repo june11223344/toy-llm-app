@@ -13,9 +13,13 @@ from .hashing import verify_password
 
 load_dotenv()
 
-SECRET_KEY = os.getenv("SECRET_KEY")
-ALGORITHM = os.getenv("ALGORITHM")
+# Prevent 500 error if env vars are missing
+SECRET_KEY = os.getenv("SECRET_KEY", "temporary-insecure-key-for-initial-deploy")
+ALGORITHM = os.getenv("ALGORITHM", "HS256")
 ACCESS_TOKEN_EXPIRE_MINUTES = 30
+
+if not os.getenv("SECRET_KEY"):
+    print("WARNING: SECRET_KEY environment variable is not set. Using default insecure key.")
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/token")
 
