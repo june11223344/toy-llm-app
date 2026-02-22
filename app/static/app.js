@@ -1,177 +1,247 @@
-let currentLessonId = null;
+// --- Global State ---
+let currentToken = localStorage.getItem('authToken');
+let currentView = 'weather';
+let authMode = 'login';
+let selectedArticle = null;
+let currentQuestion = null;
+
+// --- API Functions (Relative paths for Render) ---
+const API = {
+    async post(url, body, isUrlEncoded = false) {
+        const headers = { 'Content-Type': isUrlEncoded ? 'application/x-www-form-urlencoded' : 'application/json' };
+        if (currentToken) headers['Authorization'] = `Bearer ${currentToken}`;
+        
+        const response = await fetch(url, {
+            method: 'POST',
+            headers,
+            body: isUrlEncoded ? new URLSearchParams(body) : JSON.stringify(body)
+        });
+        
+        if (!response.ok) {
+            const err = await response.json();
+            throw new Error(err.detail || 'Request failed');
+        }
+        return response.json();
+    },
+
+    async get(url) {
+        const headers = {};
+        if (currentToken) headers['Authorization'] = `Bearer ${currentToken}`;
+        
+        const response = await fetch(url, { headers });
+        if (!response.ok) {
+            const err = await response.json();
+            throw new Error(err.detail || 'Request failed');
+        }
+        return response.json();
+    },
+
+    async download(url) {
+        const headers = { 'Authorization': `Bearer ${currentToken}` };
+        const response = await fetch(url, { headers });
+        if (!response.ok) throw new Error('Download failed');
+        return response.blob();
+    }
+};
 
 // --- Authentication ---
+async function handleAuth() {
+    const email = document.getElementById('auth-email').value;
+    const password = document.getElementById('auth-password').value;
+    const errorEl = document.getElementById('auth-error');
+    errorEl.innerText = '';
 
-function getToken() {
-    return localStorage.getItem('access_token');
-}
-
-function setToken(token) {
-    localStorage.setItem('access_token', token);
-}
-
-function clearToken() {
-    localStorage.removeItem('access_token');
-}
-
-function login() {
-    const email = document.getElementById('login-email').value;
-    const password = document.getElementById('login-password').value;
-    const authError = document.getElementById('auth-error');
-
-    const formData = new URLSearchParams();
-    formData.append('username', email);
-    formData.append('password', password);
-
-    fetch('/auth/token', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: formData,
-    })
-    .then(res => {
-        if (!res.ok) {
-            throw new Error('Login failed. Check your email and password.');
+    try {
+        if (authMode === 'login') {
+            const data = await API.post('/auth/token', { username: email, password: password }, true);
+            currentToken = data.access_token;
+            localStorage.setItem('authToken', currentToken);
+            initializeApp();
+        } else {
+            await API.post('/auth/users/', { email, password });
+            alert('Registration successful! Please log in.');
+            setAuthMode('login');
         }
-        return res.json();
-    })
-    .then(data => {
-        setToken(data.access_token);
-        initializeApp();
-    })
-    .catch(error => {
-        authError.innerText = error.message;
-    });
-}
-
-function register() {
-    const email = document.getElementById('register-email').value;
-    const password = document.getElementById('register-password').value;
-    const authError = document.getElementById('auth-error');
-
-    fetch('/auth/users/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password, role: 'user' }), // Default role
-    })
-    .then(res => {
-        if (!res.ok) {
-            throw new Error('Registration failed. Email might already be in use.');
+    } catch (err) {
+        errorEl.innerText = err.message;
+        if (authMode === 'login') {
+            currentToken = null;
+            localStorage.removeItem('authToken');
         }
-        return res.json();
-    })
-    .then(() => {
-        alert('Registration successful! Please log in.');
-        document.getElementById('login-email').value = email;
-        document.getElementById('login-password').value = ''; // Clear password field
-        authError.innerText = '';
-    })
-    .catch(error => {
-        authError.innerText = error.message;
-    });
-}
-
-function logout() {
-    clearToken();
-    initializeApp();
-}
-
-// --- API Calls with Auth ---
-
-function getAuthHeaders() {
-    const token = getToken();
-    return token ? { 'Authorization': `Bearer ${token}` } : {};
-}
-
-function fetchWithAuth(url, options = {}) {
-    const headers = { ...options.headers, ...getAuthHeaders() };
-    return fetch(url, { ...options, headers }).then(res => {
-        if (res.status === 401) { // Unauthorized
-            logout();
-            throw new Error('Session expired. Please log in again.');
-        }
-        return res;
-    });
-}
-
-// --- Application Logic ---
-
-function loadLessons() {
-    fetchWithAuth("/lessons")
-        .then(res => res.json())
-        .then(lessons => {
-            const lessonListDiv = document.getElementById("lesson-list");
-            lessonListDiv.innerHTML = ''; // Clear old lessons
-            lessons.forEach(lesson => {
-                const button = document.createElement("button");
-                button.innerText = lesson.title;
-                button.onclick = () => selectLesson(lesson.id, lesson.title);
-                lessonListDiv.appendChild(button);
-            });
-        });
-}
-
-function selectLesson(lessonId, lessonTitle) {
-    currentLessonId = lessonId;
-
-    fetchWithAuth(`/lesson/${lessonId}`)
-        .then(res => res.json())
-        .then(data => {
-            document.getElementById("lesson-title").innerText = lessonTitle;
-            document.getElementById("lesson-content").innerText = data.content;
-            document.getElementById("quiz-question").innerText = data.quiz_question;
-            document.getElementById("answer").value = "";
-            document.getElementById("result").innerText = "";
-            document.getElementById("lesson-container").style.display = "block";
-        });
-}
-
-function submitAnswer() {
-    if (currentLessonId === null) return;
-    const answer = document.getElementById("answer").value;
-
-    fetchWithAuth(`/lesson/${currentLessonId}/quiz`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ answer })
-    })
-    .then(res => {
-        if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
-        return res.json();
-    })
-    .then(d => {
-        document.getElementById("result").innerText =
-            d.correct ? "Correct ✅" : "Wrong ❌\n\n" + d.explanation;
-    })
-    .catch(error => {
-        console.error("Error:", error);
-        document.getElementById("result").innerText = "Error: " + error.message;
-    });
-}
-
-function initializeApp() {
-    const token = getToken();
-    const authContainer = document.getElementById('auth-container');
-    const mainContainer = document.getElementById('main-container');
-
-    if (token) {
-        authContainer.style.display = 'none';
-        mainContainer.style.display = 'block';
-
-        // Fetch user info to display email
-        fetchWithAuth('/auth/users/me/')
-            .then(res => res.json())
-            .then(user => {
-                document.getElementById('user-email').innerText = user.email;
-            });
-        
-        loadLessons();
-    } else {
-        authContainer.style.display = 'block';
-        mainContainer.style.display = 'none';
-        document.getElementById('lesson-list').innerHTML = '';
-        document.getElementById('lesson-container').style.display = 'none';
     }
 }
 
-// Initial load
+function handleLogout() {
+    currentToken = null;
+    localStorage.removeItem('authToken');
+    initializeApp();
+}
+
+function setAuthMode(mode) {
+    authMode = mode;
+    document.getElementById('auth-title').innerText = mode === 'login' ? 'Login' : 'Register';
+    document.getElementById('auth-submit-btn').innerText = mode === 'login' ? 'Login' : 'Register';
+    document.getElementById('btn-login-mode').className = mode === 'login' ? 'active' : '';
+    document.getElementById('btn-register-mode').className = mode === 'register' ? 'active' : '';
+    document.getElementById('auth-error').innerText = '';
+}
+
+// --- View Management ---
+function setCurrentView(view) {
+    currentView = view;
+    document.querySelectorAll('.view-content').forEach(el => el.style.display = 'none');
+    document.getElementById(`view-${view}`).style.display = 'block';
+    
+    document.querySelectorAll('.app-nav button').forEach(btn => btn.disabled = false);
+    document.getElementById(`nav-${view}`).disabled = true;
+
+    if (view === 'weather') loadWeather();
+    if (view === 'news') loadNews();
+    if (view === 'quiz') loadNextQuestion();
+    if (view === 'vocabulary') document.getElementById('vocab-message').innerText = '';
+}
+
+// --- Weather ---
+async function loadWeather() {
+    const city = document.getElementById('weather-city').value;
+    const resultsEl = document.getElementById('weather-results');
+    resultsEl.innerHTML = 'Loading...';
+
+    try {
+        const data = await API.get(`/weather/learning_content/?city=${encodeURIComponent(city)}`);
+        resultsEl.innerHTML = '<ul>' + data.map(item => `
+            <li><strong>${item.word}</strong>: ${item.description}<br><em>"${item.example_expression || ''}"</em></li>
+        `).join('') + '</ul>';
+    } catch (err) {
+        resultsEl.innerHTML = `<p class="error-message">${err.message}</p>`;
+    }
+}
+
+function getWeatherContent() { loadWeather(); }
+
+// --- News ---
+async function loadNews() {
+    const difficulty = document.getElementById('news-difficulty-select').value;
+    const container = document.getElementById('news-articles-container');
+    document.getElementById('news-list-view').style.display = 'block';
+    document.getElementById('news-detail-view').style.display = 'none';
+    container.innerHTML = 'Loading articles...';
+
+    try {
+        let url = '/news/economy_news/';
+        if (difficulty !== 'All') url = `/news/economy_news_by_difficulty/?difficulty=${difficulty}`;
+        const articles = await API.get(url);
+        
+        container.innerHTML = articles.map(article => `
+            <div class="article-summary" onclick='viewArticle(${JSON.stringify(article).replace(/'/g, "&apos;")})'>
+                <h3>${article.title}</h3>
+                <p>${article.description || 'No description'}</p>
+                <span>Difficulty: ${article.difficulty_level}</span>
+            </div>
+        `).join('');
+    } catch (err) {
+        container.innerHTML = `<p class="error-message">${err.message}</p>`;
+    }
+}
+
+async function handleTriggerNewsFetch() {
+    try {
+        await API.post('/news/fetch_economy_news/', {});
+        alert('Fetched new articles!');
+        loadNews();
+    } catch (err) { alert(err.message); }
+}
+
+function viewArticle(article) {
+    document.getElementById('news-list-view').style.display = 'none';
+    document.getElementById('news-detail-view').style.display = 'block';
+    document.getElementById('detail-title').innerText = article.title;
+    document.getElementById('detail-difficulty').innerText = article.difficulty_level;
+    document.getElementById('detail-date').innerText = new Date(article.published_at).toLocaleDateString();
+    document.getElementById('detail-content').innerText = article.content;
+    document.getElementById('detail-url').href = article.url;
+}
+
+function closeArticle() {
+    document.getElementById('news-list-view').style.display = 'block';
+    document.getElementById('news-detail-view').style.display = 'none';
+}
+
+// --- Quiz ---
+async function loadNextQuestion() {
+    const area = document.getElementById('quiz-question-area');
+    const empty = document.getElementById('quiz-empty-message');
+    const resultArea = document.getElementById('quiz-result-area');
+    const formArea = document.getElementById('quiz-form-area');
+    
+    area.style.display = 'block';
+    empty.style.display = 'none';
+    resultArea.style.display = 'none';
+    formArea.style.display = 'block';
+    document.getElementById('quiz-answer-input').value = '';
+    document.getElementById('quiz-question-text').innerText = 'Loading...';
+
+    try {
+        currentQuestion = await API.get('/users/me/quiz/next_question/');
+        document.getElementById('quiz-question-text').innerText = currentQuestion.question_text;
+    } catch (err) {
+        area.style.display = 'none';
+        empty.style.display = 'block';
+    }
+}
+
+async function handleQuizSubmit() {
+    const answer = document.getElementById('quiz-answer-input').value;
+    if (!answer) return;
+
+    try {
+        const res = await API.post('/users/me/quiz/answer/', {
+            quiz_question_id: currentQuestion.id,
+            user_word_id: currentQuestion.user_word_id,
+            submitted_answer: answer
+        });
+        
+        document.getElementById('quiz-form-area').style.display = 'none';
+        document.getElementById('quiz-result-area').style.display = 'block';
+        document.getElementById('quiz-result-title').innerText = res.is_correct ? 'Correct! ✅' : 'Incorrect! ❌';
+    } catch (err) { alert(err.message); }
+}
+
+// --- Vocabulary ---
+async function handleDownloadVocab() {
+    try {
+        const blob = await API.download('/users/me/vocabulary_list/download');
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'my_vocabulary_list.txt';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.URL.revokeObjectURL(url);
+        document.getElementById('vocab-message').innerText = 'Downloaded successfully!';
+    } catch (err) { alert(err.message); }
+}
+
+// --- App Initialization ---
+async function initializeApp() {
+    const authBox = document.getElementById('auth-container');
+    const dashBox = document.getElementById('dashboard');
+
+    if (currentToken) {
+        authBox.style.display = 'none';
+        dashBox.style.display = 'block';
+        try {
+            const user = await API.get('/auth/users/me/');
+            document.getElementById('user-display-email').innerText = user.email;
+            setCurrentView('weather');
+        } catch (err) {
+            handleLogout();
+        }
+    } else {
+        authBox.style.display = 'block';
+        dashBox.style.display = 'none';
+    }
+}
+
 window.onload = initializeApp;

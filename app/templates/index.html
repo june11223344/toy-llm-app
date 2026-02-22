@@ -7,33 +7,116 @@
     <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-    <div id="auth-container">
-        <h1>Language Learning Dashboard</h1>
-        <div id="auth-form">
-            <h2>Login</h2>
-            <input type="email" id="login-email" placeholder="Email">
-            <input type="password" id="login-password" placeholder="Password">
-            <button onclick="login()">Login</button>
-            <hr>
-            <h2>Register</h2>
-            <input type="email" id="register-email" placeholder="Email">
-            <input type="password" id="register-password" placeholder="Password">
-            <button onclick="register()">Register</button>
-            <p id="auth-error" style="color: red;"></p>
-        </div>
-    </div>
+    <div id="root">
+        <div class="App">
+            <h1>Language Learning Dashboard</h1>
 
-    <div id="main-container" style="display: none;">
-        <h1>Welcome, <span id="user-email"></span>!</h1>
-        <button onclick="logout()">Logout</button>
-        <div id="lesson-list"></div>
-        <div id="lesson-container" style="display: none;">
-            <h2 id="lesson-title"></h2>
-            <p id="lesson-content"></p>
-            <p id="quiz-question"></p>
-            <input type="text" id="answer" placeholder="Your answer">
-            <button onclick="submitAnswer()">Submit</button>
-            <p id="result"></p>
+            <!-- Auth Section -->
+            <div id="auth-container" class="auth-container">
+                <div class="auth-mode-toggle">
+                    <button id="btn-login-mode" class="active" onclick="setAuthMode('login')">Login</button>
+                    <button id="btn-register-mode" onclick="setAuthMode('register')">Register</button>
+                </div>
+                <div class="auth-form">
+                    <h2 id="auth-title">Login</h2>
+                    <p id="auth-error" class="error-message"></p>
+                    <input type="email" id="auth-email" placeholder="Email" required>
+                    <input type="password" id="auth-password" placeholder="Password" required>
+                    <button id="auth-submit-btn" onclick="handleAuth()">Login</button>
+                </div>
+            </div>
+
+            <!-- Dashboard Section (Hidden initially) -->
+            <div id="dashboard" class="dashboard" style="display: none;">
+                <header class="dashboard-header">
+                    <p>Welcome, <span id="user-display-email"></span>!</p>
+                    <nav class="app-nav">
+                        <button id="nav-weather" onclick="setCurrentView('weather')">Weather</button>
+                        <button id="nav-news" onclick="setCurrentView('news')">News</button>
+                        <button id="nav-quiz" onclick="setCurrentView('quiz')">Quiz</button>
+                        <button id="nav-vocabulary" onclick="setCurrentView('vocabulary')">My Words</button>
+                    </nav>
+                    <button onclick="handleLogout()" class="logout-button">Logout</button>
+                </header>
+                
+                <main class="feature-view">
+                    <!-- Weather View -->
+                    <div id="view-weather" class="view-content" style="display: none;">
+                        <div class="weather-learner">
+                            <h2>Weather-Based Learning</h2>
+                            <div class="weather-controls">
+                                <input type="text" id="weather-city" value="Seoul" placeholder="Enter City (e.g., Seoul, Los Angeles)">
+                                <button onclick="getWeatherContent()">Get Weather Content</button>
+                            </div>
+                            <div class="learning-content">
+                                <h3>Learning Content</h3>
+                                <div id="weather-results"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- News View -->
+                    <div id="view-news" class="view-content" style="display: none;">
+                        <div id="news-list-view">
+                            <div class="news-reader">
+                                <h2>Economy News</h2>
+                                <div class="news-controls">
+                                    <button onclick="handleTriggerNewsFetch()">Fetch Latest News from API</button>
+                                    <select id="news-difficulty-select" onchange="loadNews()">
+                                        <option value="All">All Levels</option>
+                                        <option value="Beginner">Beginner</option>
+                                        <option value="Intermediate">Intermediate</option>
+                                        <option value="Advanced">Advanced</option>
+                                    </select>
+                                </div>
+                                <div id="news-articles-container" class="article-list"></div>
+                            </div>
+                        </div>
+                        <div id="news-detail-view" class="article-view" style="display: none;">
+                            <button onclick="closeArticle()">← Back to List</button>
+                            <h2 id="detail-title"></h2>
+                            <p><strong>Difficulty:</strong> <span id="detail-difficulty"></span></p>
+                            <p><strong>Published:</strong> <span id="detail-date"></span></p>
+                            <hr />
+                            <p id="detail-content"></p>
+                            <a id="detail-url" href="#" target="_blank" rel="noopener noreferrer">Read full article</a>
+                        </div>
+                    </div>
+
+                    <!-- Quiz View -->
+                    <div id="view-quiz" class="view-content" style="display: none;">
+                        <div class="quiz-container">
+                            <h2>Test Your Knowledge</h2>
+                            <div id="quiz-question-area">
+                                <div class="quiz-question-box">
+                                    <p id="quiz-question-text"></p>
+                                </div>
+                                <div id="quiz-form-area">
+                                    <input type="text" id="quiz-answer-input" placeholder="Type your answer">
+                                    <button onclick="handleQuizSubmit()">Submit</button>
+                                </div>
+                                <div id="quiz-result-area" style="display: none;">
+                                    <h3 id="quiz-result-title"></h3>
+                                    <button onclick="loadNextQuestion()">Next Question</button>
+                                </div>
+                            </div>
+                            <div id="quiz-empty-message" style="display: none;">
+                                <p>You have no more unknown words to be quizzed on. Great job!</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Vocabulary View -->
+                    <div id="view-vocabulary" class="view-content" style="display: none;">
+                        <div class="vocabulary-list-container">
+                            <h2>My Vocabulary List</h2>
+                            <p>Download a list of all the words you have answered incorrectly in quizzes.</p>
+                            <p id="vocab-message" class="success-message"></p>
+                            <button onclick="handleDownloadVocab()">Download My List</button>
+                        </div>
+                    </div>
+                </main>
+            </div>
         </div>
     </div>
     <script src="/static/app.js"></script>
